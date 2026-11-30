@@ -29,19 +29,34 @@ def read_expected(path):
     counts = {}          # (category, type, size_tuple) -> {count, tags}
     equipment = {}       # name_match -> raw
     instruments = []     # list of dicts
-    with open(path, encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            grp = row["group"]
+    with open(path, encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        required = {"group", "category", "type", "bore1", "bore2", "count", "tags"}
+        missing = required - set(reader.fieldnames or [])
+        if missing:
+            raise SystemExit(
+                "ERROR: '%s' is missing column(s): %s\n"
+                "It looks like a stale or hand-edited expected list. Regenerate it:\n"
+                "    python3 extract_expected.py\n"
+                "Columns found: %s"
+                % (path, ", ".join(sorted(missing)), ", ".join(reader.fieldnames or []))
+            )
+        for row in reader:
+            grp = row.get("group", "")
             if grp == "count-by-size":
-                canon = canonical_size(row["bore1"], row["bore2"]) if row["bore1"] else ()
-                counts[(row["category"], row["type"], canon)] = {
-                    "count": int(row["count"]),
-                    "tags": row["tags"],
+                canon = canonical_size(row.get("bore1"), row.get("bore2")) if row.get("bore1") else ()
+                counts[(row.get("category"), row.get("type"), canon)] = {
+                    "count": int(row.get("count") or 0),
+                    "tags": row.get("tags", ""),
                 }
             elif grp == "equipment-by-name":
-                equipment[row["tags"]] = row["note"]
+                equipment[row.get("tags", "")] = row.get("note", "")
             elif grp == "instrument-note":
-                instruments.append({"tag": row["tags"], "type": row["type"], "note": row["note"]})
+                instruments.append({
+                    "tag": row.get("tags", ""),
+                    "type": row.get("type", ""),
+                    "note": row.get("note", ""),
+                })
     return counts, equipment, instruments
 
 
