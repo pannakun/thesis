@@ -39,7 +39,11 @@ CATEGORIES = [
 # Parameters that may carry the "150 mmo-125 mmo" style size string. We try each
 # in order and take the first non-empty value. Add your model's shared-parameter
 # name here if it differs.
-SIZE_PARAM_NAMES = ["Size", "Meret", u"M\u00e9ret", "Nominal Diameter", "DN"]
+SIZE_PARAM_NAMES = [
+    "Atmero", u"\u00c1tm\u00e9r\u0151",   # Hungarian "diameter" (plain + accented)
+    "Size", "Meret", u"M\u00e9ret",
+    "Nominal Diameter", "DN",
+]
 SIZE_BUILTINS = [
     BuiltInParameter.RBS_CALCULATED_SIZE,
     BuiltInParameter.RBS_PIPE_CALCULATED_SIZE,
@@ -153,6 +157,18 @@ def main():
             ])
 
     print("Exported %d components to %s" % (len(rows), out_path))
+
+    # Diagnostic: warn about elements whose size came out empty, so a missing
+    # size parameter (like 'Atmero') is obvious instead of silently blank.
+    blank = {}
+    for r in rows:
+        if not (r["size"] or "").strip():
+            blank[r["family"]] = blank.get(r["family"], 0) + 1
+    if blank:
+        print("WARNING: %d element(s) had no size value. Add their size parameter "
+              "to SIZE_PARAM_NAMES at the top of this script:" % sum(blank.values()))
+        for fam, n in sorted(blank.items()):
+            print("    %-45s x%d" % (fam, n))
 
 
 def _enc(s):

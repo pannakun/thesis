@@ -95,7 +95,12 @@ Add or change entries in `family_map.py` if the model changes.
 
 - `export_schedules.py` runs under IronPython 2.7 (Revit). The other scripts run
   under CPython 3. They share only CSV files, so this split is fine.
-- If the size parameter in your model is a shared parameter with a different
-  name, add it to `SIZE_PARAM_NAMES` in `export_schedules.py`.
+- The size parameter in this model is **`Atmero`** (Hungarian for diameter);
+  it is already in `SIZE_PARAM_NAMES`. If a family uses a different size
+  parameter, add its exact name there. On export, any element with no size is
+  listed in a WARNING so a missing parameter is never silent.
+- A missing size makes every element of a family collapse into one `(no size)`
+  row, so per-size counts all read as MISSING/EXTRA — that is the signature of a
+  size-parameter problem, not a real model discrepancy.
 - The Excel currently has equipment tag `B-222`; per the agreed fix it should be
   `B-0222` so it strips to `B0222` and matches the Revit equipment name.
