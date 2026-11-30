@@ -25,7 +25,7 @@ def _fold(s):
 # folded family name -> (category, type)
 _RAW_MAP = {
     "Tavvezerlesu nyomasszabalyzo ulekes":      ("Control Valve", "Globe"),
-    "Tawezerles_Pillangszelep_karimaval":       ("Control Valve", "Butterfly"),
+    "Tavvezerles_Pillangszelep_karimaval":      ("Control Valve", "Butterfly"),
     "Pillangoszelep karimaval":                 ("Hand Valve", "Butterfly"),
     "Leereszto":                                ("Hand Valve", "Ball"),
     "Rezgescsillapito - 25-1000 mm":            ("Compensator", "Compensator"),
