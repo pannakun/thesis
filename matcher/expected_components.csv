@@ -1,0 +1,25 @@
+group,category,type,size,bore1,bore2,count,tags,note
+count-by-size,Compensator,Compensator,125,125,125,1,?-?,
+count-by-size,Compensator,Compensator,150,150,150,1,?-?,
+count-by-size,Control Valve,Butterfly,80,80,80,1,B0222-CV-06,
+count-by-size,Control Valve,Butterfly,100,100,100,4,B0221-CV-02;B0221-CV-03;B0222-CV-01;B0222-CV-02,
+count-by-size,Control Valve,Butterfly,125,125,125,1,B0222-CV-05,
+count-by-size,Control Valve,Butterfly,150,150,150,1,B0222-CV-07,
+count-by-size,Control Valve,Globe,250,250,250,1,B0511-CV-01,
+count-by-size,Hand Valve,Ball,25,25,25,2,BL-003;BL-004,
+count-by-size,Hand Valve,Ball,50,50,50,1,BL-002,
+count-by-size,Hand Valve,Ball,80,80,80,1,BL-001,
+count-by-size,Hand Valve,Butterfly,65,65,65,3,BV-005;BV-008;BV-007,
+count-by-size,Hand Valve,Butterfly,80,80,80,1,BV-003,
+count-by-size,Hand Valve,Butterfly,100,100,100,3,BV-002;BV-006;BL-009,
+count-by-size,Hand Valve,Butterfly,150,150,150,2,BV-001;BV-004,
+count-by-size,Reducer,Transition,125x100,125,100,2,,
+count-by-size,Reducer,Transition,150x125,150,125,1,,
+count-by-size,Reducer,Transition,200x150,200,150,2,,
+count-by-size,Reducer,Transition,250x200,250,200,1,,
+equipment-by-name,Equipment,GENERAL VESSEL,,,,1,B222,raw=B-222 guid=f7eb2115-9342-407b-baf4-c6ec9dc02e25
+equipment-by-name,Equipment,CENTRIFUGAL PUMP,,,,1,P0242,raw=P-0242 guid=e6605c33-1861-4a57-ac72-a2e4d1b16702
+instrument-note,Instrument,LT,,,,1,B0222-LT-01,not modelled - no geometric match expected (guid=67c97d26-4ea6-41ac-855e-59da46c8c1ad)
+instrument-note,Instrument,LS,,,,1,B0222-LS-06,not modelled - no geometric match expected (guid=f1f373e7-8ec4-4516-a0cf-ca1df6921292)
+instrument-note,Instrument,TT,,,,1,B0222-TT-08,not modelled - no geometric match expected (guid=c02c8029-6dad-490d-9014-270f72daf99b)
+instrument-note,Instrument,LT,,,,1,B0222-LT-01A,not modelled - no geometric match expected (guid=d365fac9-e3d5-4c3d-821e-aca51b36844e)
