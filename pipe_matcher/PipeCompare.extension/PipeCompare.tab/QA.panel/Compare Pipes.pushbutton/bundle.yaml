@@ -1,0 +1,8 @@
+title: "Compare\nPipes"
+tooltip: >-
+  Compare the modelled pipes against the EdgeWise19 / EdgeWise26 point-cloud
+  exports. Reports, per model pipe, whether a pipe was found in the same place,
+  its length, and whether the lengths agree. Writes summary / detail / extra
+  CSV files. Shift-click to choose the group source and the tolerances for a
+  single run.
+author: pipe_compare
