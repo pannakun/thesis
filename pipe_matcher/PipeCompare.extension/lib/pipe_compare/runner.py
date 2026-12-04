@@ -31,7 +31,7 @@ def run(doc, overrides=None, write_csv=None, progress=None):
     log = []
 
     # 1. collect -------------------------------------------------------------
-    pipes, collect_log = collect.collect_pipes(doc, cfg)
+    pipes, collect_log, skipped = collect.collect_pipes(doc, cfg)
     log.extend(collect_log)
 
     # 2. group ---------------------------------------------------------------
@@ -42,12 +42,21 @@ def run(doc, overrides=None, write_csv=None, progress=None):
     buckets = grouping.split_by_group(pipes, group_names)
     baseline_pipes = buckets.get(baseline, [])
 
+    # 3. reconciliation ------------------------------------------------------
+    # Lets you tie the numbers to a Revit pipe schedule: the schedule counts
+    # every element of the Pipes category, this tool compares the subset that
+    # has usable geometry and a recognised group name.
+    log.append("")
+    log.extend(reconciliation_lines(pipes, skipped, buckets, group_names,
+                                    diagnostics))
+
     result = {
         "config": cfg,
         "baseline_group": baseline,
         "group_names": group_names,
         "compare_groups": compare_groups,
         "pipes": pipes,
+        "skipped": skipped,
         "buckets": buckets,
         "diagnostics": diagnostics,
         "log": log,
@@ -110,6 +119,41 @@ def run(doc, overrides=None, write_csv=None, progress=None):
 
     result["ok"] = True
     return result
+
+
+def reconciliation_lines(pipes, skipped, buckets, group_names, diagnostics):
+    """Account for every element of the Pipes category, host document only.
+
+    A Revit pipe schedule counts category elements; this tool compares the ones
+    with usable geometry and a recognised group name. Printing the difference
+    explicitly means a schedule showing 98 and a tool showing 95 is a question
+    with an answer in the log, not a mystery.
+    """
+    host_pipes = [p for p in pipes if not p.is_link]
+    host_skipped = [s for s in skipped if not s["is_link"]]
+    host_ungrouped = [p for p in (diagnostics.get("ungrouped") or [])
+                      if not p.is_link]
+    total = len(host_pipes) + len(host_skipped)
+
+    lines = []
+    lines.append("Reconciliation, host model only "
+                 "(compare with a Revit pipe schedule):")
+    lines.append("  {0:>5}  pipes in the Pipes category".format(total))
+    lines.append("  {0:>5}  skipped, no usable geometry".format(
+        len(host_skipped)))
+    lines.append("  {0:>5}  in no recognised group".format(len(host_ungrouped)))
+    for name in group_names:
+        in_group = len([p for p in buckets.get(name, []) if not p.is_link])
+        lines.append("  {0:>5}  in group {1}".format(in_group, name))
+
+    linked = len(pipes) - len(host_pipes)
+    if linked:
+        lines.append("  {0:>5}  more from linked models (not in a host "
+                     "schedule)".format(linked))
+    if len(host_skipped) or len(host_ungrouped):
+        lines.append("A Revit schedule counts the first number. The difference "
+                     "is the two lines above it, both listed by id.")
+    return lines
 
 
 PROBLEM_KEYS = ("not_found_in_any", "not_found_in_some",

@@ -200,6 +200,44 @@ select any of those sets in the model.
 
 ---
 
+## Reconciling the count with a Revit pipe schedule
+
+A Revit schedule counts every element of the Pipes category. This tool compares
+the ones that have usable geometry **and** a recognised group name, so the two
+numbers can differ. Every run prints the arithmetic:
+
+```
+Reconciliation, host model only (compare with a Revit pipe schedule):
+     98  pipes in the Pipes category
+      2  skipped, no usable geometry
+      1  in no recognised group
+     95  in group Model
+```
+
+Both deductions are listed by element id, in the log and as clickable links
+under *Pipes not compared*, so you can go and look at the pipes themselves.
+
+The three reasons a pipe is deducted:
+
+| Reason | What it means | What to do |
+|---|---|---|
+| `no location curve` | The element has no centre line to compare. Rare, usually a damaged element. | Inspect the id; delete or redraw it. |
+| `zero length` | Start and end coincide. | Delete it; Revit keeps these after some edits. |
+| `shorter than MIN_PIPE_LENGTH_MM` | Below the sliver floor, 10 mm by default. The reported length tells you how short. | Lower `MIN_PIPE_LENGTH_MM` to include it. |
+| in no recognised group | Its group value matched none of the three names - e.g. a pipe left on a `Sprinkler WIP` workset. | Add the value to `GROUP_ALIASES`, or move the pipe. |
+
+Differences that are **not** the tool's doing, worth checking on the schedule
+side if the first number still disagrees:
+
+- A schedule obeys the view's **phase filter**, so demolished or future pipes
+  may be hidden from it.
+- A schedule shows only the **primary design option**; the collector reads
+  every option.
+- *Itemize every instance* off, or a schedule **filter**, changes the row count
+  without changing the element count.
+- A schedule with *Include elements in linked files* on counts link pipes too;
+  the reconciliation above is host-only and reports link pipes separately.
+
 ## Tuning
 
 Everything lives in `PipeCompare.extension/lib/pipe_compare/config.py`, in

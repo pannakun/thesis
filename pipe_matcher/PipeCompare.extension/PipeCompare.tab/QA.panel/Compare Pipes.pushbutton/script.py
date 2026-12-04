@@ -107,6 +107,35 @@ output.print_table(table_data=result["summary_rows"],
 
 output.print_md("```\n{0}\n```".format(result["summary_text"]))
 
+# --- pipes that never entered the comparison ------------------------------
+# This is what explains a Revit pipe schedule showing more pipes than the
+# tool does, so it is named explicitly rather than buried in the log.
+skipped = [s for s in result["skipped"] if not s["is_link"]]
+ungrouped = [p for p in (result["diagnostics"].get("ungrouped") or [])
+             if not p.is_link]
+if skipped or ungrouped:
+    output.print_md("## Pipes not compared")
+    if skipped:
+        output.print_md(
+            "**{0} pipe(s) have no usable geometry.** Zero length, or no "
+            "location curve at all:".format(len(skipped)))
+        for entry in skipped:
+            output.print_md("- {0} - {1}".format(
+                output.linkify(entry["native_id"]), entry["reason"]))
+    if ungrouped:
+        source = result["diagnostics"].get("chosen_source")
+        output.print_md(
+            "**{0} pipe(s) matched none of the group names**, read from "
+            "`{1}`. Add the value to `GROUP_ALIASES` in `config.py` to "
+            "include them:".format(len(ungrouped), source))
+        for pipe in ungrouped[:40]:
+            value = pipe.source_values.get(source) or "(empty)"
+            output.print_md("- {0} - {1} = `{2}`".format(
+                output.linkify(pipe.native_id), source, value))
+        if len(ungrouped) > 40:
+            output.print_md("- ... (+{0} more, see the log above)".format(
+                len(ungrouped) - 40))
+
 # --- the per-pipe table ----------------------------------------------------
 max_rows = result["config"]["max_table_rows"]
 detail_rows = result["detail_rows"]
