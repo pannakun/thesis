@@ -15,6 +15,8 @@ __doc__ = ("Match EdgeWise19 / EdgeWise26 pipes to the modelled pipes by "
            "location and compare their lengths.\n\n"
            "Shift-click to pick the group source and the tolerances.")
 
+from System.Collections.Generic import List
+
 from pyrevit import revit, script, forms, DB
 
 from pipe_compare import runner
@@ -86,7 +88,6 @@ output.print_md("# Pipe comparison")
 output.print_md("```\n{0}\n```".format("\n".join(result["log"])))
 
 if not result["ok"]:
-    diag = result["diagnostics"]
     output.print_md("## Nothing to compare")
     output.print_md(
         "No pipe ended up in the baseline group **{0}**. The log above lists "
@@ -130,21 +131,29 @@ if extra_rows:
                        columns=result["extra_headers"])
 
 # --- clickable problem lists ----------------------------------------------
-problems = result["problem_ids"]
+# These are Revit's own ElementId objects, straight from the collector. Do not
+# rebuild them with DB.ElementId(some_int): in Revit 2024+ the constructor
+# overloads BuiltInParameter / BuiltInCategory / Int64 are all reachable from a
+# Python int, and IronPython throws "Multiple targets could match".
+problems = result["problem_element_ids"]
 labels = [
     ("not_found_in_any", "Model pipes found by neither EdgeWise run"),
     ("not_found_in_some", "Model pipes missing from one EdgeWise run"),
     ("length_mismatch", "Model pipes whose matched length differs"),
     ("fragmented", "Model pipes matched by several found segments"),
 ]
+MAX_LINKS = 60
+
 output.print_md("## Problem pipes")
 for key, label in labels:
     ids = problems.get(key, [])
     if not ids:
         output.print_md("- {0}: **0**".format(label))
         continue
-    links = " ".join([output.linkify(DB.ElementId(i)) for i in ids[:60]])
-    more = " (+{0} more)".format(len(ids) - 60) if len(ids) > 60 else ""
+    links = " ".join([output.linkify(eid) for eid in ids[:MAX_LINKS]])
+    more = ""
+    if len(ids) > MAX_LINKS:
+        more = " (+{0} more, see the CSV)".format(len(ids) - MAX_LINKS)
     output.print_md("- {0}: **{1}**{2}<br/>{3}".format(
         label, len(ids), more, links))
 
@@ -167,8 +176,7 @@ if selectable:
         options, message="Select problem pipes in the model?")
     for label, key in selectable:
         if choice == label:
-            ids = [DB.ElementId(i) for i in problems[key]]
-            from System.Collections.Generic import List
+            ids = problems[key]
             id_list = List[DB.ElementId](ids)
             uidoc.Selection.SetElementIds(id_list)
             output.print_md("Selected {0} pipes.".format(len(ids)))

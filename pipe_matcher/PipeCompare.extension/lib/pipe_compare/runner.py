@@ -55,7 +55,9 @@ def run(doc, overrides=None, write_csv=None, progress=None):
         "extras": {},
         "summary": None,
         "csv_files": {},
+        "problem_records": {},
         "problem_ids": {},
+        "problem_element_ids": {},
         "ok": False,
     }
 
@@ -91,7 +93,16 @@ def run(doc, overrides=None, write_csv=None, progress=None):
     result["summary_text"] = report.summary_text(summary, cfg, baseline)
 
     # 5. problem pipes, so the host can select or colour them -----------------
-    result["problem_ids"] = collect_problem_ids(rows, compare_groups)
+    problem_records = collect_problem_records(rows, compare_groups)
+    result["problem_records"] = problem_records
+    result["problem_ids"] = dict([
+        (key, [r.element_id for r in records])
+        for key, records in problem_records.items()])
+    # Revit's own ElementId objects - use these for selection and linkify,
+    # never DB.ElementId(an_int).
+    result["problem_element_ids"] = dict([
+        (key, [r.native_id for r in records if r.native_id is not None])
+        for key, records in problem_records.items()])
 
     # 6. CSV -----------------------------------------------------------------
     if cfg["write_csv"]:
@@ -101,17 +112,27 @@ def run(doc, overrides=None, write_csv=None, progress=None):
     return result
 
 
-def collect_problem_ids(rows, compare_groups):
-    """Element ids (host-document pipes only) grouped by what is wrong.
+PROBLEM_KEYS = ("not_found_in_any", "not_found_in_some",
+                "length_mismatch", "fragmented")
 
-    Link pipes are excluded because their ids are not selectable in the host.
+
+def collect_problem_records(rows, compare_groups):
+    """Pipes (host document only) grouped by what is wrong with them.
+
+    Link pipes are left out because they cannot be selected in the host.
     """
-    out = {
-        "not_found_in_any": [],
-        "not_found_in_some": [],
-        "length_mismatch": [],
-        "fragmented": [],
-    }
+    out = {}
+    for key in PROBLEM_KEYS:
+        out[key] = []
+    seen = {}
+    for key in PROBLEM_KEYS:
+        seen[key] = set()
+
+    def remember(key, pipe):
+        if pipe.uid not in seen[key]:
+            seen[key].add(pipe.uid)
+            out[key].append(pipe)
+
     for row in rows:
         pipe = row.pipe
         if pipe.is_link:
@@ -119,19 +140,17 @@ def collect_problem_ids(rows, compare_groups):
         statuses = [row.results[g].status for g in compare_groups
                     if g in row.results]
         if statuses and all([s == "NOT_FOUND" for s in statuses]):
-            out["not_found_in_any"].append(pipe.element_id)
+            remember("not_found_in_any", pipe)
         elif "NOT_FOUND" in statuses:
-            out["not_found_in_some"].append(pipe.element_id)
+            remember("not_found_in_some", pipe)
         for group in compare_groups:
             result = row.results.get(group)
             if result is None:
                 continue
             if result.length_status in ("SHORTER", "LONGER"):
-                if pipe.element_id not in out["length_mismatch"]:
-                    out["length_mismatch"].append(pipe.element_id)
+                remember("length_mismatch", pipe)
             if len(result.matches) > 1:
-                if pipe.element_id not in out["fragmented"]:
-                    out["fragmented"].append(pipe.element_id)
+                remember("fragmented", pipe)
     return out
 
 

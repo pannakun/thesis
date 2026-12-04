@@ -12,7 +12,7 @@ class PipeRecord(object):
     """One pipe, reduced to what the comparison needs."""
 
     __slots__ = (
-        "uid", "element_id", "doc_title", "is_link", "link_name",
+        "uid", "element_id", "native_id", "doc_title", "is_link", "link_name",
         "group", "source_values",
         "p0", "p1", "direction", "length", "diameter",
         "system_type", "system_name", "level", "type_name", "family_name",
@@ -21,7 +21,12 @@ class PipeRecord(object):
 
     def __init__(self, uid, element_id, p0, p1, length, diameter=0.0):
         self.uid = uid                  # unique across host + links
-        self.element_id = element_id    # integer Revit id
+        self.element_id = element_id    # integer Revit id, for display/CSV
+        # Revit's own ElementId object. Kept because rebuilding one from an
+        # integer is ambiguous in IronPython: ElementId overloads
+        # BuiltInParameter / BuiltInCategory / Int64 are all reachable from a
+        # Python int, so DB.ElementId(42) raises "Multiple targets could match".
+        self.native_id = None
         self.doc_title = ""
         self.is_link = False
         self.link_name = ""
