@@ -106,14 +106,14 @@ def assign_groups(pipes, cfg):
         chosen = requested
 
     counts = {}
-    unlabelled = 0
+    ungrouped = []
     for pipe in pipes:
         group = None
         if chosen is not None:
             group = match_value(pipe.source_values.get(chosen), alias_table)
         pipe.group = group
         if group is None:
-            unlabelled += 1
+            ungrouped.append(pipe)
         else:
             counts[group] = counts.get(group, 0) + 1
 
@@ -121,7 +121,11 @@ def assign_groups(pipes, cfg):
         "requested_source": requested,
         "chosen_source": chosen,
         "counts": counts,
-        "unlabelled": unlabelled,
+        "unlabelled": len(ungrouped),
+        # The pipes themselves, so the caller can name them: a pipe that falls
+        # in no group is the usual reason the tool counts fewer pipes than a
+        # Revit schedule does.
+        "ungrouped": ungrouped,
         "scored_sources": scored,
         "missing_groups": [g for g in group_names if counts.get(g, 0) == 0],
     }
@@ -137,6 +141,28 @@ def split_by_group(pipes, group_names):
     return buckets
 
 
+def ungrouped_text(diag, max_rows=25):
+    """Name the pipes that landed in no group, with the value that failed."""
+    pipes = diag.get("ungrouped") or []
+    if not pipes:
+        return ""
+    source = diag.get("chosen_source")
+    lines = []
+    lines.append("{0} pipe(s) matched none of the group names and were left "
+                 "out of the comparison.".format(len(pipes)))
+    lines.append("Their '{0}' value is shown - add it to GROUP_ALIASES, or "
+                 "pick another GROUP_SOURCE:".format(source))
+    for pipe in pipes[:max_rows]:
+        value = ""
+        if source:
+            value = pipe.source_values.get(source) or ""
+        lines.append("  id {0:<10} {1} = '{2}'".format(
+            pipe.label(), source, value))
+    if len(pipes) > max_rows:
+        lines.append("  ... (+{0} more)".format(len(pipes) - max_rows))
+    return "\n".join(lines)
+
+
 def diagnostics_text(diag, max_values=12):
     """Human readable explanation of the grouping, for the log / output window."""
     lines = []
@@ -146,6 +172,8 @@ def diagnostics_text(diag, max_values=12):
         lines.append("  {0:<14} {1} pipes".format(group, diag["counts"][group]))
     if diag["unlabelled"]:
         lines.append("  {0:<14} {1} pipes".format("(ungrouped)", diag["unlabelled"]))
+        lines.append("")
+        lines.append(ungrouped_text(diag))
     if diag["missing_groups"]:
         lines.append("")
         lines.append("WARNING - no pipes found for: {0}".format(

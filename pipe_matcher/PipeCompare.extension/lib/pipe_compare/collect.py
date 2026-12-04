@@ -134,20 +134,26 @@ def _pipe_collector(doc, include_flex):
 
 def _build_record(doc, element, cfg, transform, doc_key, doc_title,
                   is_link, link_name, extra_sources):
-    """PipeRecord for one pipe element, or None if it has no usable geometry."""
+    """Build a PipeRecord for one pipe element.
+
+    Returns (record, reason). Exactly one of the two is set: on success the
+    record, otherwise a short reason why the pipe cannot be compared. Nothing
+    is ever dropped silently - the caller reports every skipped pipe, so the
+    pipe count can be reconciled against a Revit schedule.
+    """
     try:
         location = element.Location
         curve = location.Curve if location is not None else None
     except Exception:
         curve = None
     if curve is None:
-        return None
+        return (None, "no location curve")
 
     try:
         start = curve.GetEndPoint(0)
         end = curve.GetEndPoint(1)
     except Exception:
-        return None
+        return (None, "curve endpoints unreadable")
 
     if transform is not None:
         start = transform.OfPoint(start)
@@ -162,9 +168,10 @@ def _build_record(doc, element, cfg, transform, doc_key, doc_title,
         true_length = v.distance(p0, p1)
     chord = v.distance(p0, p1)
     if chord <= 0.0:
-        return None
+        return (None, "zero length (start and end coincide)")
     if true_length < cfg["min_pipe_length_ft"]:
-        return None
+        return (None, "shorter than MIN_PIPE_LENGTH_MM ({0:.1f} mm)".format(
+            true_length * 304.8))
 
     eid = element_id_int(element.Id)
     record = PipeRecord(
@@ -226,13 +233,16 @@ def _build_record(doc, element, cfg, transform, doc_key, doc_title,
     for source in extra_sources:
         record.source_values[source] = _lookup_string(element, source[6:])
 
-    return record
+    return (record, None)
 
 
 def collect_pipes(doc, cfg):
     """All pipes of the host document plus, if enabled, of every loaded link.
 
-    Returns (records, log_lines).
+    Returns (records, log_lines, skipped), where `skipped` lists every element
+    of the Pipes category that could not be turned into a comparable record,
+    with the reason. records + skipped always equals the number of pipes in the
+    category, which is what a Revit pipe schedule counts.
     """
     log = []
     extra_sources = [s for s in cfg["group_source_candidates"]
@@ -242,14 +252,38 @@ def collect_pipes(doc, cfg):
             extra_sources.append(cfg["group_source"])
 
     records = []
+    skipped = []
+
+    def harvest(source_doc, elements, transform, doc_key, doc_title,
+                is_link, link_name):
+        """Append records, and a reason for every element that yields none."""
+        kept = 0
+        for element in elements:
+            record, reason = _build_record(
+                source_doc, element, cfg, transform, doc_key, doc_title,
+                is_link, link_name, extra_sources)
+            if record is not None:
+                records.append(record)
+                kept += 1
+            else:
+                skipped.append({
+                    "element_id": element_id_int(element.Id),
+                    "native_id": element.Id,
+                    "doc_title": doc_title,
+                    "is_link": is_link,
+                    "link_name": link_name,
+                    "reason": reason or "unknown",
+                })
+        return kept
+
     host_elements = _pipe_collector(doc, cfg["include_flex_pipes"])
     host_title = doc.Title
-    for element in host_elements:
-        record = _build_record(doc, element, cfg, None, "host", host_title,
-                               False, "", extra_sources)
-        if record is not None:
-            records.append(record)
-    log.append("Host model '{0}': {1} pipes".format(host_title, len(records)))
+    host_kept = harvest(doc, host_elements, None, "host", host_title,
+                        False, "")
+    host_skipped = len(host_elements) - host_kept
+    log.append("Host model '{0}': {1} pipes in the Pipes category, "
+               "{2} comparable, {3} skipped".format(
+                   host_title, len(host_elements), host_kept, host_skipped))
 
     if cfg["include_links"]:
         link_instances = FilteredElementCollector(doc) \
@@ -275,18 +309,32 @@ def collect_pipes(doc, cfg):
             link_name = _safe_name(link)
             link_title = link_doc.Title
             link_key = "link{0}".format(element_id_int(link.Id))
-            before = len(records)
-            for element in _pipe_collector(link_doc, cfg["include_flex_pipes"]):
-                record = _build_record(link_doc, element, cfg, transform,
-                                       link_key, link_title, True,
-                                       link_name or link_title, extra_sources)
-                if record is not None:
-                    records.append(record)
-            log.append("Link '{0}' ({1}): {2} pipes".format(
-                link_name, link_title, len(records) - before))
+            link_elements = _pipe_collector(link_doc, cfg["include_flex_pipes"])
+            link_kept = harvest(link_doc, link_elements, transform, link_key,
+                                link_title, True, link_name or link_title)
+            log.append("Link '{0}' ({1}): {2} pipes in the Pipes category, "
+                       "{3} comparable, {4} skipped".format(
+                           link_name, link_title, len(link_elements),
+                           link_kept, len(link_elements) - link_kept))
 
-    log.append("Total pipes collected: {0}".format(len(records)))
-    return records, log
+    log.append("Total comparable pipes: {0}".format(len(records)))
+    if skipped:
+        log.append("Skipped {0} pipe(s) - they cannot be compared and are "
+                   "listed below:".format(len(skipped)))
+        for reason, ids in sorted(group_skipped_by_reason(skipped).items()):
+            shown = ", ".join([str(i) for i in ids[:25]])
+            if len(ids) > 25:
+                shown += ", ... (+{0} more)".format(len(ids) - 25)
+            log.append("  {0} x {1}: id {2}".format(len(ids), reason, shown))
+    return records, log, skipped
+
+
+def group_skipped_by_reason(skipped):
+    """{reason: [element id, ...]} for the log and the output window."""
+    out = {}
+    for entry in skipped:
+        out.setdefault(entry["reason"], []).append(entry["element_id"])
+    return out
 
 
 def _safe_name(element):

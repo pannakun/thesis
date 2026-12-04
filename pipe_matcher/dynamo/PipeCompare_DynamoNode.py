@@ -142,6 +142,12 @@ else:
         "extra_headers": result.get("extra_headers", []),
         "extra_rows": result.get("extra_rows", []),
         "csv_files": [[k, v] for k, v in result.get("csv_files", {}).items()],
+        # Pipes the comparison never saw - this is what explains a Revit pipe
+        # schedule counting more pipes than the tool reports.
+        "skipped": [[s["element_id"], s["reason"]]
+                    for s in result.get("skipped", [])],
+        "ungrouped_ids": [p.element_id for p
+                          in (result["diagnostics"].get("ungrouped") or [])],
         "not_found_ids": list(int_ids.get("not_found_in_any", [])) +
                          list(int_ids.get("not_found_in_some", [])),
         "length_mismatch_ids": list(int_ids.get("length_mismatch", [])),
