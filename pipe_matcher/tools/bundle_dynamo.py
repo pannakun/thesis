@@ -147,25 +147,28 @@ else:
 
     result = runner.run(doc, overrides=overrides, write_csv=bool(write_csv))
 
+    # `ids` are Revit's own ElementId objects from the collector; never rebuild
+    # them from an int, because ElementId(BuiltInParameter/BuiltInCategory/
+    # Int64) is ambiguous for a Python integer.
     def _to_elements(ids):
         out = []
         try:
             clr.AddReference("RevitNodes")
             import Revit  # noqa: F401
             clr.ImportExtensions(Revit.Elements)
-            from Autodesk.Revit.DB import ElementId
             for eid in ids:
-                element = doc.GetElement(ElementId(eid))
+                element = doc.GetElement(eid)
                 if element is not None:
                     out.append(element.ToDSType(True))
         except Exception:
             return []
         return out
 
-    problems = result.get("problem_ids", {})
+    problems = result.get("problem_element_ids", {})
     not_found = list(problems.get("not_found_in_any", [])) + \\
         list(problems.get("not_found_in_some", []))
     mismatch = list(problems.get("length_mismatch", []))
+    int_ids = result.get("problem_ids", {})
 
     OUT = {
         "log": result["log"],
@@ -177,9 +180,10 @@ else:
         "extra_headers": result.get("extra_headers", []),
         "extra_rows": result.get("extra_rows", []),
         "csv_files": [[k, v] for k, v in result.get("csv_files", {}).items()],
-        "not_found_ids": not_found,
-        "length_mismatch_ids": mismatch,
-        "fragmented_ids": list(problems.get("fragmented", [])),
+        "not_found_ids": list(int_ids.get("not_found_in_any", [])) +
+                         list(int_ids.get("not_found_in_some", [])),
+        "length_mismatch_ids": list(int_ids.get("length_mismatch", [])),
+        "fragmented_ids": list(int_ids.get("fragmented", [])),
         "not_found_elements": _to_elements(not_found),
         "length_mismatch_elements": _to_elements(mismatch),
     }

@@ -174,6 +174,7 @@ def _build_record(doc, element, cfg, transform, doc_key, doc_title,
         length=true_length,
         diameter=_param_double(element, BuiltInParameter.RBS_PIPE_DIAMETER_PARAM),
     )
+    record.native_id = element.Id
     record.doc_title = doc_title
     record.is_link = is_link
     record.link_name = link_name
