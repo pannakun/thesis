@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+
+# Reports produced by a run
+PipeCompare_*_detail.csv
+PipeCompare_*_summary.csv
+PipeCompare_*_extra_pipes.csv
