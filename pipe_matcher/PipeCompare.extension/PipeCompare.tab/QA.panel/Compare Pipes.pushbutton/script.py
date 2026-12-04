@@ -172,8 +172,13 @@ if result["csv_files"]:
 selectable = [(label, key) for key, label in labels if problems.get(key)]
 if selectable:
     options = [label for label, _ in selectable] + ["Select nothing"]
+    # Pass `title` explicitly: without it pyRevit looks up its themed default
+    # window title and logs a "Missing WPF resource key" warning on versions
+    # where that resource is absent.
     choice = forms.CommandSwitchWindow.show(
-        options, message="Select problem pipes in the model?")
+        options,
+        title="Pipe comparison",
+        message="Select problem pipes in the model?")
     for label, key in selectable:
         if choice == label:
             ids = problems[key]
